@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎮 摸鱼游戏合集</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+  background: linear-gradient(135deg,#0f0c29,#302b63,#24243e);
+  min-height:100vh; color:#eee; display:flex; flex-direction:column; align-items:center; padding:20px;
+}
+h1 { font-size:28px; margin:10px 0 4px; letter-spacing:2px; text-shadow:0 0 20px rgba(120,120,255,.5); }
+.sub { color:#999; font-size:13px; margin-bottom:18px; }
+#menu { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-bottom:20px; }
+.mbtn {
+  background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.15); color:#eee;
+  padding:10px 18px; border-radius:10px; cursor:pointer; font-size:15px; transition:all .2s;
+}
+.mbtn:hover { background:rgba(255,255,255,.18); transform:translateY(-2px); }
+.mbtn.active { background:#6c5ce7; border-color:#6c5ce7; box-shadow:0 4px 20px rgba(108,92,231,.5); }
+#stage { background:rgba(0,0,0,.35); border:1px solid rgba(255,255,255,.1); border-radius:16px; padding:24px; width:100%; max-width:640px; display:flex; justify-content:center; }
+canvas { border-radius:8px; background:#1a1a2e; display:block; }
+.hide { display:none !important; }
+.game-info { text-align:center; margin-top:14px; font-size:14px; color:#bbb; line-height:1.8; }
+.game-info b { color:#7bed9f; }
+kbd { background:#333; border:1px solid #555; border-bottom-width:2px; border-radius:4px; padding:1px 6px; font-size:12px; }
+</style>
+</head>
+<body>
+<h1>🎮 摸鱼游戏合集</h1>
+<div class="sub">纯本地 · 双击即玩 · 共 6 个经典游戏</div>
+
+<div id="menu">
+  <button class="mbtn active" data-g="2048">2048</button>
+  <button class="mbtn" data-g="snake">贪吃蛇</button>
+  <button class="mbtn" data-g="tetris">俄罗斯方块</button>
+  <button class="mbtn" data-g="mines">扫雷</button>
+  <button class="mbtn" data-g="memory">记忆翻牌</button>
+  <button class="mbtn" data-g="brick">打砖块</button>
+</div>
+
+<div id="stage"><canvas id="game" width="480" height="480"></canvas></div>
+<div class="game-info" id="info"></div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const info = document.getElementById('info');
+let current = '2048';
+
+// ============ 通用 ============
+function setInfo(html){ info.innerHTML = html; }
+function resize(w,h){ canvas.width=w; canvas.height=h; canvas.classList.remove('hide'); }
+
+// ============ 2048 ============
+const G2048 = {
+  size:4, grid:[], score:0, over:false, won:false,
+  init(){ this.grid=Array.from({length:4},()=>Array(4).fill(0)); this.score=0; this.over=false; this.won=false;
+    this.add(); this.add(); this.draw(); },
+  add(){ const empty=[]; this.grid.forEach((r,i)=>r.forEach((v,j)=>{ if(!v) empty.push([i,j]); }));
+    if(!empty.length) return; const [i,j]=empty[Math.floor(Math.random()*empty.length)];
+    this.grid[i][j]=Math.random()<.9?2:4; },
+  slide(row){ let arr=row.filter(Boolean); for(let i=0;i<arr.length-1;i++){ if(arr[i]===arr[i+1]){ arr[i]*=2; this.score+=arr[i]; arr.splice(i+1,1); if(arr[i]===2048) this.won=true; } }
+    while(arr.length<4) arr.push(0); return arr; },
+  move(dir){ let moved=false; const g=this.grid;
+    if(dir==='left'||dir==='right'){ for(let i=0;i<4;i++){ const row=[...g[i]]; if(dir==='right') row.reverse(); const s=this.slide(row); const r=dir==='right'?s.reverse():s; if(r.join(',')!==g[i].join(',')) moved=true; g[i]=r; } }
+    else { for(let j=0;j<4;j++){ const col=[]; for(let i=0;i<4;i++) col.push(g[i][j]); if(dir==='down') col.reverse(); const s=this.slide(col); const c=dir==='down'?s.reverse():s; for(let i=0;i<4;i++){ if(g[i][j]!==c[i]) moved=true; g[i][j]=c[i]; } } }
+    if(moved){ this.add(); this.over=!this.grid.some(r=>r.some(v=>!v))&&!this.canMerge(); this.draw(); } },
+  canMerge(){ for(let i=0;i<4;i++)for(let j=0;j<4;j++){ const v=this.grid[i][j]; if(i<3&&this.grid[i+1][j]===v)return true; if(j<3&&this.grid[i][j+1]===v)return true; } return false; },
+  draw(){ const cell=480/4;
+    ctx.fillStyle='#1a1a2e'; ctx.fillRect(0,0,480,480);
+    for(let i=0;i<4;i++)for(let j=0;j<4;j++){ const v=this.grid[i][j];
+      const colors={0:'#2d2d44',2:'#eee4da',4:'#ede0c8',8:'#f2b179',16:'#f59563',32:'#f67c5f',64:'#f65e3b',128:'#edcf72',256:'#edcc61',512:'#edc850',1024:'#edc53f',2048:'#edc22e'};
+      ctx.fillStyle=colors[v]||'#edc22e'; ctx.fillRect(j*cell+4,i*cell+4,cell-8,cell-8);
+      if(v){ ctx.fillStyle=v<=4?'#776e65':'#f9f6f2'; ctx.font=`bold ${v>=1024?28:34}px Arial`; ctx.textAlign='center'; ctx.textBaseline='middle';
+        ctx.fillText(v,j*cell+cell/2,i*cell+cell/2+2); } }
+    setInfo(`分数: <b>${this.score}</b> &nbsp;|&nbsp; 方向键/WASD 移动 &nbsp;|&nbsp; R 重开`+(this.over?'<br>😵 <b>游戏结束</b>，按 R 重开':'')+(this.won?'<br>🎉 <b>2048 达成！</b>':''));
+  }
+};
+
+// ============ 贪吃蛇 ============
+const SNAKE = {
+  dir:'right', nextDir:'right', snake:[], food:null, score:0, over:false, speed:120, timer:null,
+  init(){ this.dir='right'; this.nextDir='right'; this.snake=[{x:8,y:8},{x:7,y:8},{x:6,y:8}]; this.score=0; this.over=false;
+    this.food=this.genFood(); this.draw(); this.start(); },
+  start(){ if(this.timer) clearInterval(this.timer); this.timer=setInterval(()=>this.tick(),this.speed); },
+  genFood(){ let p; do{ p={x:Math.floor(Math.random()*24),y:Math.floor(Math.random()*24)}; }while(this.snake.some(s=>s.x===p.x&&s.y===p.y)); return p; },
+  tick(){ if(this.over) return; this.dir=this.nextDir; const h=this.snake[0];
+    const nh={x:h.x+(this.dir==='right'?1:this.dir==='left'?-1:0), y:h.y+(this.dir==='down'?1:this.dir==='up'?-1:0)};
+    if(nh.x<0||nh.x>=24||nh.y<0||nh.y>=24||this.snake.some(s=>s.x===nh.x&&s.y===nh.y)){ this.over=true; this.draw(); return; }
+    this.snake.unshift(nh);
+    if(nh.x===this.food.x&&nh.y===this.food.y){ this.score+=10; this.food=this.genFood(); }
+    else this.snake.pop(); this.draw(); },
+  draw(){ ctx.fillStyle='#1a1a2e'; ctx.fillRect(0,0,480,480); const c=20;
+    this.snake.forEach((s,i)=>{ ctx.fillStyle=i===0?'#7bed9f':'#2ecc71'; ctx.fillRect(s.x*c+1,s.y*c+1,c-2,c-2); });
+    ctx.fillStyle='#ff6b6b'; ctx.fillRect(this.food.x*c+3,this.food.y*c+3,c-6,c-6);
+    setInfo(`分数: <b>${this.score}</b> &nbsp;|&nbsp; 方向键/WASD &nbsp;|&nbsp; 空格暂停/继续 &nbsp;|&nbsp; R 重开`+(this.over?'<br>💀 <b>撞了！</b> 按 R 重开':''));
+  }
+};
+
+// ============ 俄罗斯方块 ============
+const TETRIS = {
+  cols:10, rows:20, board:[], piece:null, score:0, timer:null, over:false, paused:false,
+  shapes:[[[1,1,1,1]],[[1,1],[1,1]],[[0,1,0],[1,1,1]],[[1,0,0],[1,1,1]],[[0,0,1],[1,1,1]],[[0,1,1],[1,1,0]],[[1,1,0],[0,1,1]]],
+  colors:['#00d2d3','#feca57','#a29bfe','#ff6b6b','#55efc4','#fd79a8','#ffa502'],
+  init(){ this.board=Array.from({length:20},()=>Array(10).fill(0)); this.score=0; this.over=false; this.paused=false;
+    this.spawn(); this.draw(); if(this.timer) clearInterval(this.timer); this.timer=setInterval(()=>this.tick(),400); },
+  spawn(){ const i=Math.floor(Math.random()*this.shapes.length); const shape=this.shapes[i].map(r=>[...r]);
+    this.piece={shape,color:i,x:3,y:0}; },
+  collides(shape,px,py){ for(let r=0;r<shape.length;r++)for(let c=0;c<shape[r].length;c++){ if(!shape[r][c])continue;
+    const x=px+c,y=py+r; if(x<0||x>=10||y>=20)return true; if(y>=0&&this.board[y][x])return true; } return false; },
+  lock(){ const p=this.piece; p.shape.forEach((r,ri)=>r.forEach((v,ci)=>{ if(v){ const y=p.y+ri,x=p.x+ci; if(y>=0) this.board[y][x]=p.color+1; } }));
+    let cleared=0; for(let y=19;y>=0;y--){ if(this.board[y].every(v=>v)){ this.board.splice(y,1); this.board.unshift(Array(10).fill(0)); cleared++; y++; } }
+    if(cleared){ this.score+=[0,100,300,500,800][cleared]; }
+    this.spawn(); if(this.collides(this.piece.shape,this.piece.x,this.piece.y)) this.over=true; },
+  rotate(){ const p=this.piece; const s=p.shape; const n=s.map((_,i)=>s.map(r=>r[i]).reverse());
+    if(!this.collides(n,p.x,p.y)) p.shape=n; },
+  tick(){ if(this.over||this.paused) return; if(!this.collides(this.piece.shape,this.piece.x,this.piece.y+1)) this.piece.y++;
+    else this.lock(); this.draw(); },
+  move(dx){ if(!this.collides(this.piece.shape,this.piece.x+dx,this.piece.y)) this.piece.x+=dx; this.draw(); },
+  drop(){ while(!this.collides(this.piece.shape,this.piece.x,this.piece.y+1)) this.piece.y++; this.lock(); this.draw(); },
+  draw(){ const c=24, ox=120, oy=0;
+    ctx.fillStyle='#1a1a2e'; ctx.fillRect(0,0,480,480);
+    for(let y=0;y<20;y++)for(let x=0;x<10;x++){ if(this.board[y][x]){ ctx.fillStyle=this.colors[this.board[y][x]-1]; ctx.fillRect(ox+x*c+1,oy+y*c+1,c-2,c-2); } }
+    const p=this.piece; if(p) p.shape.forEach((r,ri)=>r.forEach((v,ci)=>{ if(v&&p.y+ri>=0){ ctx.fillStyle=this.colors[p.color]; ctx.fillRect(ox+(p.x+ci)*c+1,oy+(p.y+ri)*c+1,c-2,c-2); } }));
+    setInfo(`分数: <b>${this.score}</b> &nbsp;|&nbsp; ←→移动 ↑旋转 ↓加速 空格硬降 &nbsp;|&nbsp; P暂停 R重开`+(this.over?'<br>💀 <b>顶到顶了！</b> 按 R 重开':'')+(this.paused?'<br>⏸ <b>已暂停</b>，按 P 继续':''));
+  }
+};
+
+// ============ 扫雷 ============
+const MINES = {
+  rows:12, cols:12, mines:18, board:[], revealed:[], flags:[], state:'play', timer:null, startT:0,
+  init(){ this.board=Array.from({length:12},()=>Array(12).fill(0)); this.revealed=Array.from({length:12},()=>Array(12).fill(false)); this.flags=Array.from({length:12},()=>Array(12).fill(false)); this.state='play';
+    let placed=0; while(placed<18){ const r=Math.floor(Math.random()*12),c=Math.floor(Math.random()*12); if(this.board[r][c]!==-1){ this.board[r][c]=-1; placed++; } }
+    for(let r=0;r<12;r++)for(let c=0;c<12;c++){ if(this.board[r][c]===-1)continue; let n=0; for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){ const nr=r+dr,nc=c+dc; if(nr>=0&&nr<12&&nc>=0&&nc<12&&this.board[nr][nc]===-1)n++; } this.board[r][c]=n; }
+    this.startT=Date.now(); if(this.timer) clearInterval(this.timer); this.timer=setInterval(()=>this.draw(),200); this.draw(); },
+  reveal(r,c){ if(r<0||r>=12||c<0||c>=12||this.revealed[r][c]||this.flags[r][c]||this.state!=='play')return;
+    this.revealed[r][c]=true;
+    if(this.board[r][c]===-1){ this.state='lose'; this.board.forEach((row,ri)=>row.forEach((v,ci)=>{ if(v===-1) this.revealed[ri][ci]=true; })); return; }
+    if(this.board[r][c]===0) for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++) this.reveal(r+dr,c+dc);
+    if(this.checkWin()) this.state='win'; },
+  checkWin(){ for(let r=0;r<12;r++)for(let c=0;c<12;c++){ if(this.board[r][c]!==-1&&!this.revealed[r][c])return false; } return true; },
+  draw(){ const c=480/12;
+    ctx.fillStyle='#1a1a2e'; ctx.fillRect(0,0,480,480);
+    for(let r=0;r<12;r++)for(let c=0;c<12;c++){ const x=c*40,y=r*40;
+      ctx.fillStyle=this.revealed[r][c]?'#2d2d44':'#3d3d5c'; ctx.fillRect(x+1,y+1,38,38);
+      if(this.flags[r][c]&&!this.revealed[r][c]){ ctx.fillStyle='#ff6b6b'; ctx.font='20px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('🚩',x+20,y+21); }
+      if(this.revealed[r][c]){ if(this.board[r][c]===-1){ ctx.font='20px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('💣',x+20,y+21); }
+        else if(this.board[r][c]>0){ const colors=['','#74b9ff','#55efc4','#ff6b6b','#a29bfe','#fdcb6e','#00cec9','#fd79a8','#dfe6e9']; ctx.fillStyle=colors[this.board[r][c]]; ctx.font='bold 18px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(this.board[r][c],x+20,y+21); } } }
+    const secs=Math.floor((Date.now()-this.startT)/1000);
+    setInfo(`左键翻开 · 右键插旗 &nbsp;|&nbsp; 用时 <b>${secs}s</b> &nbsp;|&nbsp; R 重开`+(this.state==='lose'?'<br>💥 <b>踩雷了！</b> 按 R 重开':'')+(this.state==='win'?`<br>🎉 <b>通关！用时 ${secs} 秒</b>`:''));
+  }
+};
+
+// ============ 记忆翻牌 ============
+const MEMORY = {
+  cards:[], flipped:[], matched:0, moves:0, lock:false,
+  init(){ this.matched=0; this.moves=0; this.flipped=[]; this.lock=false;
+    const emojis=['🍎','🍌','🍇','🍉','🍓','🍒','🥝','🍍','🥑','🍑','🥥','🍋'];
+    this.cards=[...emojis,...emojis].sort(()=>Math.random()-.5); this.draw(); },
+  click(i){ if(this.lock||this.flipped.includes(i)||this.cards[i]===null)return;
+    this.flipped.push(i); this.draw();
+    if(this.flipped.length===2){ this.moves++; const [a,b]=this.flipped;
+      if(this.cards[a]===this.cards[b]){ this.cards[a]=this.cards[b]=null; this.matched++; this.flipped=[]; }
+      else { this.lock=true; setTimeout(()=>{ this.flipped=[]; this.lock=false; this.draw(); },700); } } },
+  draw(){ ctx.fillStyle='#1a1a2e'; ctx.fillRect(0,0,480,480); const cw=480/6, ch=480/4;
+    for(let i=0;i<24;i++){ const x=(i%6)*cw, y=Math.floor(i/6)*ch;
+      if(this.cards[i]===null){ ctx.fillStyle='rgba(46,204,113,.15)'; ctx.fillRect(x+2,y+2,cw-4,ch-4); continue; }
+      ctx.fillStyle=this.flipped.includes(i)?'#6c5ce7':'#3d3d5c'; ctx.fillRect(x+2,y+2,cw-4,ch-4);
+      if(this.flipped.includes(i)){ ctx.fillStyle='#fff'; ctx.font='34px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(this.cards[i],x+cw/2,y+ch/2+2); }
+      else { ctx.fillStyle='#6c5ce7'; ctx.font='30px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('❓',x+cw/2,y+ch/2+2); } }
+    setInfo(`配对: <b>${this.matched}/12</b> &nbsp;|&nbsp; 步数: <b>${this.moves}</b> &nbsp;|&nbsp; 点击翻牌 · R 重开`+(this.matched===12?'<br>🎉 <b>全配对完成！共 ${this.moves} 步</b>':''));
+  }
+};
+
+// ============ 打砖块 ============
+const BRICK = {
+  paddle:{x:200,w:90}, ball:{x:240,y:420,vx:2.5,vy:-2.5,r:7}, bricks:[], score:0, over:false, paused:false, keys:{}, timer:null,
+  init(){ this.paddle={x:200,w:90}; this.ball={x:240,y:420,vx:2.5*Math.random()>.5?2.5:-2.5,vy:-2.5,r:7}; this.score=0; this.over=false; this.paused=false;
+    this.bricks=[]; for(let r=0;r<5;r++)for(let c=0;c<8;c++){ this.bricks.push({x:20+c*56,y:30+r*24,w:50,h:18,alive:true}); }
+    if(this.timer) clearInterval(this.timer); this.timer=setInterval(()=>this.tick(),16); this.draw(); },
+  tick(){ if(this.over||this.paused)return;
+    if(this.keys['ArrowLeft']&&this.paddle.x>0)this.paddle.x-=7;
+    if(this.keys['ArrowRight']&&this.paddle.x<480-this.paddle.w)this.paddle.x+=7;
+    const b=this.ball; b.x+=b.vx; b.y+=b.vy;
+    if(b.x<b.r){b.x=b.r;b.vx*=-1;} if(b.x>480-b.r){b.x=480-b.r;b.vx*=-1;}
+    if(b.y<b.r){b.y=b.r;b.vy*=-1;}
+    if(b.y+b.r>this.paddle.y&&b.y+b.r<this.paddle.y+12&&b.x>this.paddle.x&&b.x<this.paddle.x+this.paddle.w){ b.vy*=-1; b.vx=((b.x-(this.paddle.x+this.paddle.w/2))/45)*4; }
+    if(b.y>480){ this.over=true; }
+    this.bricks.forEach(br=>{ if(br.alive&&b.x>br.x&&b.x<br.x+br.w&&b.y>br.y&&b.y<br.y+br.h){ br.alive=false; this.score+=10; b.vy*=-1; } });
+    this.draw(); },
+  draw(){ ctx.fillStyle='#1a1a2e'; ctx.fillRect(0,0,480,480);
+    this.bricks.forEach(br=>{ if(br.alive){ ctx.fillStyle=`hsl(${(br.x/480)*360},70%,60%)`; ctx.fillRect(br.x,br.y,br.w,br.h); } });
+    ctx.fillStyle='#74b9ff'; ctx.fillRect(this.paddle.x,this.paddle.y,this.paddle.w,10);
+    ctx.beginPath(); ctx.arc(this.ball.x,this.ball.y,this.ball.r,0,Math.PI*2); ctx.fillStyle='#fff'; ctx.fill();
+    setInfo(`分数: <b>${this.score}</b> &nbsp;|&nbsp; ←→ 移动 &nbsp;|&nbsp; 空格暂停 &nbsp;|&nbsp; R 重开`+(this.over?'<br>💀 <b>球掉了！</b> 按 R 重开':'')+(this.score===400?'<br>🎉 <b>全清！无敌了！</b>':'')+(this.paused?'<br>⏸ <b>已暂停</b>，按空格继续':''));
+  }
+};
+
+// ============ 控制器 ============
+const games = { '2048':G2048, 'snake':SNAKE, 'tetris':TETRIS, 'mines':MINES, 'memory':MEMORY, 'brick':BRICK };
+
+function switchGame(name){ if(current===name&&games[name].grid) return; current=name;
+  document.querySelectorAll('.mbtn').forEach(b=>b.classList.toggle('active',b.dataset.g===name));
+  canvas.onclick=null; canvas.oncontextmenu=null;
+  if(games[name].timer) clearInterval(games[name].timer);
+  if(name==='2048'){ resize(480,480); G2048.init(); }
+  if(name==='snake'){ resize(480,480); SNAKE.init(); }
+  if(name==='tetris'){ resize(480,480); TETRIS.init(); }
+  if(name==='mines'){ resize(480,480); MINES.init();
+    canvas.onclick=e=>{ const r=Math.floor(e.offsetY/40),c=Math.floor(e.offsetX/40); MINES.reveal(r,c); };
+    canvas.oncontextmenu=e=>{ e.preventDefault(); const r=Math.floor(e.offsetY/40),c=Math.floor(e.offsetX/40); if(!MINES.revealed[r][c]){ MINES.flags[r][c]=!MINES.flags[r][c]; MINES.draw(); } }; }
+  if(name==='memory'){ resize(480,480); MEMORY.init();
+    canvas.onclick=e=>{ const i=Math.floor(e.offsetY/120)*6+Math.floor(e.offsetX/80); MEMORY.click(i); }; }
+  if(name==='brick'){ resize(480,480); BRICK.init(); }
+}
+
+document.querySelectorAll('.mbtn').forEach(b=>b.addEventListener('click',()=>switchGame(b.dataset.g)));
+
+document.addEventListener('keydown',e=>{
+  const k=e.key;
+  if(k==='r'||k==='R'){ switchGame(current); return; }
+  if(current==='2048'){
+    if(k==='ArrowUp'||k==='w'||k==='W') G2048.move('up');
+    if(k==='ArrowDown'||k==='s'||k==='S') G2048.move('down');
+    if(k==='ArrowLeft'||k==='a'||k==='A') G2048.move('left');
+    if(k==='ArrowRight'||k==='d'||k==='D') G2048.move('right');
+  }
+  if(current==='snake'){
+    if(k==='ArrowUp'||k==='w'||k==='W') SNAKE.nextDir='up';
+    if(k==='ArrowDown'||k==='s'||k==='S') SNAKE.nextDir='down';
+    if(k==='ArrowLeft'||k==='a'||k==='A') SNAKE.nextDir='left';
+    if(k==='ArrowRight'||k==='d'||k==='D') SNAKE.nextDir='right';
+    if(k===' '){ e.preventDefault(); SNAKE.start(); }
+  }
+  if(current==='tetris'){
+    if(k==='ArrowLeft') TETRIS.move(-1);
+    if(k==='ArrowRight') TETRIS.move(1);
+    if(k==='ArrowUp') TETRIS.rotate();
+    if(k==='ArrowDown') TETRIS.tick();
+    if(k===' '){ e.preventDefault(); TETRIS.drop(); }
+    if(k==='p'||k==='P') TETRIS.paused=!TETRIS.paused;
+  }
+  if(current==='brick'){
+    if(k==='ArrowLeft') BRICK.keys['ArrowLeft']=true;
+    if(k==='ArrowRight') BRICK.keys['ArrowRight']=true;
+    if(k===' '){ e.preventDefault(); BRICK.paused=!BRICK.paused; }
+  }
+});
+document.addEventListener('keyup',e=>{
+  if(current==='brick'){ if(e.key==='ArrowLeft')BRICK.keys['ArrowLeft']=false; if(e.key==='ArrowRight')BRICK.keys['ArrowRight']=false; }
+});
+
+switchGame('2048');
+</script>
+</body>
+</html>
