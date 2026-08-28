@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>中国象棋 · 双人对战</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html,body { height:100%; }
+body {
+  font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;
+  background:radial-gradient(1200px 800px at 50% 20%, #2a3550 0%, #171d2e 55%, #0e1220 100%);
+  color:#e8e4d8; overflow:hidden; user-select:none; -webkit-user-select:none;
+  touch-action:manipulation;
+}
+
+/* ========== 页面切换 ========== */
+.page { display:none; width:100%; height:100%; }
+.page.active { display:flex; }
+
+/* ========== 主页 ========== */
+#home {
+  flex-direction:column; align-items:center; justify-content:center;
+  padding:24px;
+}
+#home .logo {
+  font-size:clamp(36px,7vh,60px); font-weight:bold; letter-spacing:16px;
+  color:#e8d9b0; text-shadow:0 4px 16px rgba(0,0,0,.6), 0 0 30px rgba(255,200,100,.2);
+  margin-bottom:8px;
+}
+#home .logo-sub {
+  font-size:clamp(13px,2vh,16px); color:#8f93a3; letter-spacing:6px; margin-bottom:44px;
+}
+.home-btns {
+  display:flex; flex-direction:column; gap:18px;
+  width:min(80vw, 380px);
+}
+.home-btn {
+  font-size:clamp(18px,3.4vh,24px); padding:16px 0; border-radius:32px; cursor:pointer;
+  background:rgba(255,255,255,.07); color:#e8e4d8; border:1px solid rgba(255,255,255,.2);
+  letter-spacing:8px; text-align:center;
+  transition:all .15s;
+}
+.home-btn.primary {
+  background:linear-gradient(180deg,#e8b25a,#c07f2a); color:#3a2405; font-weight:bold;
+  border:none;
+  box-shadow:0 5px 0 #7a5218, 0 12px 26px rgba(0,0,0,.5);
+}
+.home-btn:active { transform:scale(.96); }
+#homeList { display:none; }
+.hist-title { display:none; }
+
+/* ========== 游戏页 ========== */
+#game {
+  flex-direction:column; align-items:center;
+  padding:6px;
+}
+#game-top {
+  width:100%; max-width:860px;
+  display:flex; align-items:center; justify-content:space-between;
+  padding:4px 10px;
+}
+#game-top .top-btn {
+  width:44px; height:44px; border-radius:50%;
+  background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.2);
+  color:#e8e4d8; font-size:20px; cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+}
+#game-top .top-btn:active { background:rgba(255,255,255,.2); }
+#game-top .top-title { font-size:clamp(15px,2.4vh,18px); color:#e8d9b0; letter-spacing:8px; font-weight:bold; }
+
+#turn-dots {
+  display:flex; align-items:center; gap:8px; margin:18px 0 18px;
+  min-height:20px;
+}
+#turn-dots .dot { width:15px; height:15px; border-radius:50%; transition:all .3s; }
+#turn-dots .dot.red { background:radial-gradient(circle at 35% 30%, #ff7a5c, #c72a12); }
+#turn-dots .dot.black { background:radial-gradient(circle at 35% 30%, #9a9a9a, #222); }
+#turn-dots .dot.active { transform:scale(1.5); box-shadow:0 0 14px rgba(255,220,120,.8); }
+#turn-dots .dot.inactive { opacity:.35; }
+
+#board-wrap {
+  display:flex; align-items:center; justify-content:center;
+  width:100%; min-height:0;
+}
+#board {
+  --cell: calc(min(94vw, 78vh) / 10);
+  width:calc(var(--cell) * 9); height:calc(var(--cell) * 10);
+  position:relative; border-radius:calc(var(--cell)*0.35);
+  background:
+    repeating-linear-gradient(90deg, rgba(120,70,20,.08) 0 3px, transparent 3px 14px),
+    repeating-linear-gradient(0deg, rgba(120,70,20,.05) 0 2px, transparent 2px 12px),
+    radial-gradient(120% 100% at 50% 0%, #d99a55 0%, #c88744 40%, #a9692c 100%);
+  box-shadow:
+    0 calc(var(--cell)*0.12) 0 #6b4423,
+    0 calc(var(--cell)*0.18) calc(var(--cell)*0.5) rgba(0,0,0,.6),
+    inset 0 0 calc(var(--cell)*0.5) rgba(90,50,10,.35);
+  border:calc(var(--cell)*0.1) solid #5c3a1c;
+  outline:calc(var(--cell)*0.06) solid #8a5a28;
+  touch-action:manipulation;
+  transition:box-shadow .4s;
+}
+#board.turn-red { box-shadow:
+    0 0 0 calc(var(--cell)*0.14) rgba(255,80,50,.35),
+    0 calc(var(--cell)*0.12) 0 #6b4423,
+    0 calc(var(--cell)*0.18) calc(var(--cell)*0.5) rgba(0,0,0,.6),
+    inset 0 0 calc(var(--cell)*0.5) rgba(90,50,10,.35);
+}
+#board.turn-black { box-shadow:
+    0 0 0 calc(var(--cell)*0.14) rgba(120,130,160,.45),
+    0 calc(var(--cell)*0.12) 0 #6b4423,
+    0 calc(var(--cell)*0.18) calc(var(--cell)*0.5) rgba(0,0,0,.6),
+    inset 0 0 calc(var(--cell)*0.5) rgba(90,50,10,.35);
+}
+
+svg#grid { position:absolute; inset:0; width:100%; height:100%; display:block;
+  filter:drop-shadow(0 1px 0 rgba(255,255,255,.08)); }
+svg#grid line { stroke:#4a2c10; stroke-width:1.4; }
+svg#grid line.edge { stroke:#3a2008; stroke-width:2.6; }
+svg#grid line.diag { stroke:#4a2c10; stroke-width:1.4; }
+svg#grid circle.mark { fill:#4a2c10; }
+svg#grid text.river { font-size:52px; fill:#7a4a1a; font-family:"KaiTi","STKaiti",serif; letter-spacing:14px;
+  paint-order:stroke; stroke:rgba(255,230,180,.28); stroke-width:1.2px; }
+
+/* ---------- 棋子 ---------- */
+#pieces { position:absolute; inset:0; }
+.piece {
+  position:absolute; width:calc(var(--cell)*0.92); height:calc(var(--cell)*0.92);
+  left:calc((1 + 2 * var(--c)) / 18 * 100%);
+  top:calc((1 + 2 * var(--r)) / 20 * 100%);
+  transform:translate(-50%,-50%);
+  border-radius:50%; cursor:pointer; z-index:2;
+  display:flex; align-items:center; justify-content:center;
+  transition:left .16s ease, top .16s ease, transform .16s ease;
+  touch-action:none;
+}
+.piece .char {
+  font-family:"KaiTi","STKaiti","Microsoft YaHei",serif;
+  font-size:calc(var(--cell)*0.52); font-weight:bold; line-height:1;
+  transform:rotate(var(--txt,0deg));
+  transition:transform .4s;
+  pointer-events:none;
+}
+.piece.red {
+  background:
+    radial-gradient(circle at 32% 26%, rgba(255,255,255,.55) 0%, rgba(255,255,255,0) 26%),
+    radial-gradient(circle at 50% 42%, #f0653f 0%, #d63a20 48%, #a01f0e 100%);
+  border:calc(var(--cell)*0.035) solid #ffd98c;
+  box-shadow:
+    0 calc(var(--cell)*0.05) 0 #7a1608,
+    0 calc(var(--cell)*0.1) calc(var(--cell)*0.22) rgba(0,0,0,.5),
+    inset 0 calc(var(--cell)*0.05) calc(var(--cell)*0.09) rgba(255,255,255,.35),
+    inset 0 calc(var(--cell)*-0.07) calc(var(--cell)*0.12) rgba(0,0,0,.35);
+}
+.piece.red .char { color:#fff3d6; text-shadow:0 1px 2px rgba(90,10,0,.75), 0 0 6px rgba(255,200,120,.35); }
+.piece.black {
+  background:
+    radial-gradient(circle at 32% 26%, rgba(255,255,255,.4) 0%, rgba(255,255,255,0) 26%),
+    radial-gradient(circle at 50% 42%, #5d5d63 0%, #2e2e33 48%, #0d0d10 100%);
+  border:calc(var(--cell)*0.035) solid #c9c9d2;
+  box-shadow:
+    0 calc(var(--cell)*0.05) 0 #000,
+    0 calc(var(--cell)*0.1) calc(var(--cell)*0.22) rgba(0,0,0,.55),
+    inset 0 calc(var(--cell)*0.05) calc(var(--cell)*0.09) rgba(255,255,255,.28),
+    inset 0 calc(var(--cell)*-0.07) calc(var(--cell)*0.12) rgba(0,0,0,.5);
+}
+.piece.black .char { color:#f2f2f5; text-shadow:0 1px 2px rgba(0,0,0,.9), 0 0 6px rgba(255,255,255,.18); }
+
+.piece.selected { z-index:5; animation:lift .5s ease infinite alternate; }
+@keyframes lift {
+  from { transform:translate(-50%,-50%) translateY(0) scale(1); filter:drop-shadow(0 0 6px rgba(255,215,120,.6)); }
+  to   { transform:translate(-50%,-50%) translateY(calc(var(--cell)*-0.07)) scale(1.06); filter:drop-shadow(0 0 14px rgba(255,215,120,.95)); }
+}
+.piece.in-check {
+  animation:checkFlash .5s ease infinite alternate;
+  z-index:6;
+}
+@keyframes checkFlash {
+  from { filter:drop-shadow(0 0 4px rgba(255,40,20,.5)) brightness(1); }
+  to   { filter:drop-shadow(0 0 18px rgba(255,60,30,1)) brightness(1.35); }
+}
+.piece.last-from { box-shadow:inset 0 0 0 calc(var(--cell)*0.06) rgba(255,235,150,.55); }
+
+.marker {
+  position:absolute; width:calc(var(--cell)*0.34); height:calc(var(--cell)*0.34);
+  left:calc((1 + 2 * var(--c)) / 18 * 100%); top:calc((1 + 2 * var(--r)) / 20 * 100%);
+  transform:translate(-50%,-50%); border-radius:50%; z-index:4;
+  background:radial-gradient(circle, rgba(255,220,130,.95) 0%, rgba(255,190,80,.35) 60%, transparent 72%);
+  animation:markPulse 1s ease infinite;
+}
+.marker.capture {
+  background:transparent; border:calc(var(--cell)*0.07) solid rgba(255,90,60,.95); border-radius:50%;
+  animation:capPulse .9s ease infinite;
+}
+@keyframes markPulse { 0%,100%{ opacity:.55; transform:translate(-50%,-50%) scale(.85);} 50%{ opacity:1; transform:translate(-50%,-50%) scale(1.1);} }
+@keyframes capPulse { 0%,100%{ opacity:.6; transform:translate(-50%,-50%) scale(.9);} 50%{ opacity:1; transform:translate(-50%,-50%) scale(1.05);} }
+
+/* ---------- 游戏底部：正常按钮区 / 复盘进度条 切换 ---------- */
+#bottom-area {
+  width:100%; max-width:860px;
+  display:flex; align-items:center; justify-content:center;
+  min-height:56px;
+  padding:18px 0 6px;
+  margin-top:14px;
+}
+#toolbar { display:flex; gap:12px; align-items:center; justify-content:center; }
+#toolbar button {
+  font-size:clamp(13px,2vh,16px); padding:9px 22px; border-radius:22px; cursor:pointer;
+  background:rgba(255,255,255,.07); color:#e8e4d8; border:1px solid rgba(255,255,255,.18); letter-spacing:2px;
+  transition:all .15s;
+}
+#toolbar button:active { transform:scale(.94); background:rgba(255,255,255,.16); }
+/* 复盘进度条 */
+#review-bar { display:none; align-items:center; gap:10px; }
+#review-bar.show { display:flex; }
+#review-bar button {
+  font-size:clamp(13px,2vh,16px); padding:9px 18px; border-radius:18px; border:none; cursor:pointer;
+  background:linear-gradient(180deg,#e8b25a,#c07f2a); color:#3a2405; font-weight:bold; letter-spacing:2px;
+}
+#review-bar button.ghost { background:rgba(255,255,255,.1); color:#e8e4d8; border:1px solid rgba(255,255,255,.2); }
+#review-bar .info { color:#ffd97a; font-size:clamp(13px,2vh,15px); letter-spacing:1px; min-width:64px; text-align:center; }
+#review-bar button:disabled { opacity:.4; cursor:default; }
+
+/* ---------- 事件大字（行楷风格，无窗口） ---------- */
+#event-text {
+  position:fixed; left:50%; top:44%;
+  transform:translate(-50%,-50%) scale(.4) rotate(-6deg);
+  z-index:49; pointer-events:none;
+  font-size:clamp(90px,17vh,150px);
+  font-family:"KaiTi","STKaiti","Xingkai SC","Microsoft YaHei",serif;
+  font-weight:bold;
+  color:rgba(255,220,130,.95);
+  text-shadow:0 4px 18px rgba(0,0,0,.7), 0 0 40px rgba(255,190,80,.5);
+  letter-spacing:10px;
+  opacity:0;
+  display:none;
+}
+#event-text.show { display:block; animation:evtPop 1.2s ease forwards; }
+#event-text.mate { animation:evtPop 1.8s ease forwards; }
+@keyframes evtPop {
+  0%   { opacity:0; transform:translate(-50%,-50%) scale(.3) rotate(-8deg); }
+  18%  { opacity:1; transform:translate(-50%,-50%) scale(1.25) rotate(2deg); }
+  38%  { transform:translate(-50%,-50%) scale(1) rotate(0deg); }
+  75%  { opacity:1; transform:translate(-50%,-50%) scale(1) translateY(-10px); }
+  100% { opacity:0; transform:translate(-50%,-50%) scale(.92) translateY(-36px); }
+}
+
+/* ---------- 胜负弹窗 ---------- */
+#overlay {
+  position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:50;
+  display:none; align-items:center; justify-content:center; backdrop-filter:blur(3px);
+}
+#overlay.show { display:flex; }
+#overlay .card {
+  background:linear-gradient(160deg,#3a2f1e,#241b0e); border:1px solid #8a6b35; border-radius:18px;
+  padding:26px 40px; text-align:center; box-shadow:0 18px 60px rgba(0,0,0,.7), inset 0 0 40px rgba(255,200,100,.06);
+  animation:pop .35s ease;
+}
+@keyframes pop { from { transform:scale(.7); opacity:0;} to { transform:scale(1); opacity:1;} }
+#overlay .win { font-size:clamp(22px,4vh,34px); color:#ffd97a; letter-spacing:4px; margin-bottom:8px; text-shadow:0 2px 10px rgba(255,180,60,.4); }
+#overlay .sub { font-size:clamp(14px,2.2vh,17px); color:#d8c9a3; margin-bottom:18px; }
+#overlay .btnrow { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
+#overlay button {
+  font-size:clamp(15px,2.4vh,18px); padding:10px 28px; border-radius:30px; border:none; cursor:pointer;
+  background:linear-gradient(180deg,#e8b25a,#c07f2a); color:#3a2405; font-weight:bold; letter-spacing:3px;
+  box-shadow:0 4px 0 #7a5218, 0 8px 18px rgba(0,0,0,.45);
+}
+#overlay button.ghost {
+  background:linear-gradient(180deg,#5a5a72,#2f2f3d); color:#e8e4d8;
+  box-shadow:0 4px 0 #1c1c28, 0 8px 18px rgba(0,0,0,.45);
+}
+
+/* ---------- 设置弹窗 ---------- */
+#settings {
+  position:fixed; inset:0; background:rgba(8,10,20,.82); z-index:60;
+  display:none; align-items:center; justify-content:center; backdrop-filter:blur(4px);
+}
+#settings.show { display:flex; }
+#settings .card {
+  width:min(90vw, 420px);
+  background:linear-gradient(160deg,#2a2218,#1c1408);
+  border:1px solid #8a6b35; border-radius:18px;
+  padding:22px 26px;
+  box-shadow:0 18px 60px rgba(0,0,0,.7);
+}
+#settings .head {
+  display:flex; align-items:center; justify-content:space-between;
+  margin-bottom:18px;
+}
+#settings .head h3 { color:#ffd97a; font-size:clamp(16px,2.4vh,20px); letter-spacing:4px; }
+#settings .head .close { background:transparent; border:1px solid rgba(255,200,100,.4); color:#ffd97a; padding:2px 12px; border-radius:12px; cursor:pointer; font-size:14px; }
+#settings .row {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:12px 0; border-bottom:1px solid rgba(255,200,100,.12);
+}
+#settings .row .lbl { font-size:clamp(14px,2.2vh,17px); letter-spacing:2px; }
+#settings .row input[type="range"] { width:160px; accent-color:#e8b25a; }
+/* 开关 */
+.switch { position:relative; width:52px; height:28px; flex:none; }
+.switch input { opacity:0; width:0; height:0; }
+.switch .slider {
+  position:absolute; inset:0; background:#555; border-radius:28px; cursor:pointer; transition:all .3s;
+}
+.switch .slider::before {
+  content:""; position:absolute; width:22px; height:22px; left:3px; top:3px;
+  background:#fff; border-radius:50%; transition:all .3s;
+}
+.switch input:checked + .slider { background:#e8b25a; }
+.switch input:checked + .slider::before { transform:translateX(24px); }
+
+/* 历史面板（游戏中点对局记录弹出的列表） */
+#history {
+  position:fixed; inset:0; background:rgba(8,10,20,.82); z-index:60;
+  display:none; align-items:center; justify-content:center; backdrop-filter:blur(4px);
+}
+#history.show { display:flex; }
+#history .card {
+  width:min(92vw, 520px); height:70vh; max-height:70vh;
+  background:linear-gradient(160deg,#2a2218,#1c1408);
+  border:1px solid #8a6b35; border-radius:18px;
+  display:flex; flex-direction:column; overflow:hidden;
+  box-shadow:0 18px 60px rgba(0,0,0,.7);
+}
+#history .head {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:14px 20px; border-bottom:1px solid rgba(255,200,100,.18);
+  background:linear-gradient(180deg,#3a2f1e,#241b0e);
+  flex:none;
+}
+#history .head h3 { color:#ffd97a; font-size:clamp(16px,2.4vh,20px); letter-spacing:4px; margin:0; }
+#history .head .close { background:transparent; border:1px solid rgba(255,200,100,.4); color:#ffd97a; padding:4px 12px; border-radius:14px; cursor:pointer; font-size:13px; }
+#history .body { flex:1; overflow-y:auto; padding:14px 20px; -webkit-overflow-scrolling:touch; }
+#history .item {
+  display:flex; align-items:center; gap:10px;
+  background:rgba(255,255,255,.05); border:1px solid rgba(255,200,100,.15);
+  border-radius:10px; padding:10px 14px; cursor:pointer; transition:all .15s;
+  margin-bottom:8px;
+}
+#history .item:hover { background:rgba(255,200,100,.12); border-color:#ffd97a; }
+#history .item .num { color:#ffd97a; font-weight:bold; min-width:30px; }
+#history .item .result { flex:1; font-size:clamp(13px,2vh,16px); letter-spacing:1px; }
+#history .item .time { color:#8f93a3; font-size:12px; flex:none; }
+#history .empty { color:#8f93a3; text-align:center; padding:30px 0; letter-spacing:2px; }
+</style>
+</head>
+<body>
+
+<!-- ========== 主页 ========== -->
+<div id="home" class="page active">
+  <div class="logo">中 国 象 棋</div>
+  <div class="logo-sub">双 人 对 战</div>
+  <div class="home-btns">
+    <button class="home-btn primary" id="btnPlay">双 人 游 戏</button>
+    <button class="home-btn" id="btnHomeRecords">对 局 记 录</button>
+  </div>
+</div>
+
+<!-- ========== 游戏页 ========== -->
+<div id="game" class="page">
+  <div id="game-top">
+    <button class="top-btn" id="btnHome">⌂</button>
+    <span class="top-title"></span>
+    <button class="top-btn" id="btnSettings">⚙</button>
+  </div>
+
+  <div id="turn-dots">
+    <span class="dot red active" id="dotR"></span>
+    <span class="dot black inactive" id="dotB"></span>
+  </div>
+
+  <div id="board-wrap">
+    <div id="board">
+      <svg id="grid" viewBox="0 0 900 1000" preserveAspectRatio="none"></svg>
+      <div id="pieces"></div>
+    </div>
+  </div>
+
+  <div id="bottom-area">
+    <div id="toolbar">
+      <button id="btnUndo">悔 棋</button>
+      <button id="btnNew">新对局</button>
+      <button id="btnHistory">对局记录</button>
+    </div>
+    <div id="review-bar">
+      <button id="btnPrev" class="ghost">上一步</button>
+      <span class="info" id="reviewInfo">0 / 0</span>
+      <button id="btnNext">下一步</button>
+    </div>
+  </div>
+</div>
+
+<!-- 事件大字 -->
+<div id="event-text"></div>
+
+<!-- 胜负弹窗 -->
+<div id="overlay">
+  <div class="card">
+    <div class="win" id="winText">红方胜</div>
+    <div class="sub" id="winSub">绝杀</div>
+    <div class="btnrow">
+      <button id="btnAgain">再来一局</button>
+      <button id="btnReviewOnBoard">复盘本局</button>
+    </div>
+  </div>
+</div>
+
+<!-- 设置 -->
+<div id="settings">
+  <div class="card">
+    <div class="head">
+      <h3>设 置</h3>
+      <button class="close" id="btnSettingsClose">×</button>
+    </div>
+    <div class="row">
+      <span class="lbl">音效</span>
+      <label class="switch">
+        <input type="checkbox" id="sfxOn" checked>
+        <span class="slider"></span>
+      </label>
+    </div>
+    <div class="row">
+      <span class="lbl">音量</span>
+      <input type="range" id="sfxVol" min="0" max="100" value="80">
+    </div>
+  </div>
+</div>
+
+<!-- 对局记录弹窗 -->
+<div id="history">
+  <div class="card">
+    <div class="head">
+      <h3>对局记录</h3>
+      <button class="close" id="btnHistoryClose">×</button>
+    </div>
+    <div class="body" id="historyList"></div>
+  </div>
+</div>
+
+<script src="engine.js"></script>
+<script>
+(function () {
+  'use strict';
+  var XQ = window.XQEngine;
+  var board = XQ.newBoard();
+  var turn = XQ.RED;
+  var selected = null;
+  var legal = [];
+  var history = [];
+  var games = [];            // {winner, resultText, moves}
+  var currentGameMoves = [];
+  var busy = false;
+  var gameOver = false;
+
+  var boardEl = document.getElementById('board');
+  var piecesEl = document.getElementById('pieces');
+  var gridEl = document.getElementById('grid');
+  var overlay = document.getElementById('overlay');
+  var winText = document.getElementById('winText');
+  var winSub = document.getElementById('winSub');
+  var historyEl = document.getElementById('history');
+  var historyListEl = document.getElementById('historyList');
+  var homeListEl = null;
+  var reviewBarEl = document.getElementById('review-bar');
+  var reviewInfoEl = document.getElementById('reviewInfo');
+
+  // 复盘状态
+  var reviewMode = false;
+  var reviewMoves = [];
+  var reviewCursor = 0;
+
+  // 设置状态
+  var sfxEnabled = true;
+  var sfxVolume = 0.8;
+
+  /* ================= 页面切换 ================= */
+  function showPage(id) {
+    var pages = document.querySelectorAll('.page');
+    for (var i = 0; i < pages.length; i++) pages[i].classList.remove('active');
+    document.getElementById(id).classList.add('active');
+    if (id === 'home') { /* 主页无列表，改为弹窗 */ }
+  }
+
+  /* ================= 音效 ================= */
+  var actx = null;
+  function audio() {
+    if (!actx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      actx = new AC();
+    }
+    if (actx.state === 'suspended') actx.resume();
+    return actx;
+  }
+  function tone(freq, t, dur, type, vol, glideTo) {
+    var a = audio(); if (!a) return;
+    vol *= sfxVolume;
+    var o = a.createOscillator(), g = a.createGain();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(freq, t);
+    if (glideTo) o.frequency.exponentialRampToValueAtTime(Math.max(30, glideTo), t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(a.destination);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+  function noise(t, dur, freq, vol, Q) {
+    var a = audio(); if (!a) return;
+    vol *= sfxVolume;
+    var len = Math.max(1, Math.floor(a.sampleRate * dur));
+    var buf = a.createBuffer(1, len, a.sampleRate);
+    var d = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    var src = a.createBufferSource(); src.buffer = buf;
+    var f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = Q || 1;
+    var g = a.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f); f.connect(g); g.connect(a.destination);
+    src.start(t); src.stop(t + dur + 0.05);
+  }
+  function sfx(type) {
+    if (!sfxEnabled) return;
+    var t = audio() ? actx.currentTime + 0.01 : 0;
+    if (!actx) return;
+    switch (type) {
+      case 'move':
+        noise(t, 0.07, 950, 0.5, 1.6);
+        tone(210, t, 0.09, 'sine', 0.42, 150);
+        break;
+      case 'capture':
+        noise(t, 0.11, 520, 0.7, 1.1);
+        tone(150, t, 0.16, 'sine', 0.6, 88);
+        tone(1250, t + 0.02, 0.06, 'triangle', 0.16, 900);
+        break;
+      case 'check':
+        tone(660, t, 0.1, 'square', 0.16);
+        tone(880, t + 0.11, 0.13, 'square', 0.16);
+        break;
+      case 'checkmate':
+        [523, 392, 330, 247].forEach(function (f, i) {
+          tone(f, t + i * 0.14, 0.16, 'sawtooth', 0.13);
+        });
+        tone(196, t + 0.56, 0.6, 'sawtooth', 0.15, 160);
+        break;
+    }
+  }
+
+  /* ================= 棋盘网格 ================= */
+  function buildGrid() {
+    var pad = 50, cell = 100;
+    var s = '';
+    for (var r = 0; r < 10; r++) {
+      var y = pad + r * cell;
+      s += '<line class="' + (r === 0 || r === 9 ? 'edge' : '') + '" x1="' + pad + '" y1="' + y + '" x2="' + (pad + 8 * cell) + '" y2="' + y + '"/>';
+    }
+    for (var c = 0; c < 9; c++) {
+      var x = pad + c * cell;
+      var cls = (c === 0 || c === 8) ? 'edge' : '';
+      s += '<line class="' + cls + '" x1="' + x + '" y1="' + pad + '" x2="' + x + '" y2="' + (pad + 4 * cell) + '"/>';
+      s += '<line class="' + cls + '" x1="' + x + '" y1="' + (pad + 5 * cell) + '" x2="' + x + '" y2="' + (pad + 9 * cell) + '"/>';
+    }
+    s += '<line class="diag" x1="' + (pad + 3 * cell) + '" y1="' + pad + '" x2="' + (pad + 5 * cell) + '" y2="' + (pad + 2 * cell) + '"/>';
+    s += '<line class="diag" x1="' + (pad + 5 * cell) + '" y1="' + pad + '" x2="' + (pad + 3 * cell) + '" y2="' + (pad + 2 * cell) + '"/>';
+    s += '<line class="diag" x1="' + (pad + 3 * cell) + '" y1="' + (pad + 7 * cell) + '" x2="' + (pad + 5 * cell) + '" y2="' + (pad + 9 * cell) + '"/>';
+    s += '<line class="diag" x1="' + (pad + 5 * cell) + '" y1="' + (pad + 7 * cell) + '" x2="' + (pad + 3 * cell) + '" y2="' + (pad + 9 * cell) + '"/>';
+    [[1, 2], [7, 2], [1, 7], [7, 7]].forEach(function (p) {
+      s += '<circle class="mark" cx="' + (pad + p[0] * cell) + '" cy="' + (pad + p[1] * cell) + '" r="9"/>';
+    });
+    for (var r2 = 3; r2 <= 6; r2 += 3) {
+      for (var c2 = 0; c2 < 9; c2 += 2) {
+        s += '<circle class="mark" cx="' + (pad + c2 * cell) + '" cy="' + (pad + r2 * cell) + '" r="9"/>';
+      }
+    }
+    s += '<text class="river" x="' + (pad + 1.7 * cell) + '" y="' + (pad + 4.5 * cell + 18) + '" text-anchor="middle">楚 河</text>';
+    s += '<text class="river" x="' + (pad + 6.3 * cell) + '" y="' + (pad + 4.5 * cell + 18) + '" text-anchor="middle">漢 界</text>';
+    gridEl.innerHTML = s;
+  }
+
+  /* ================= 渲染 ================= */
+  function charOf(p) { return XQ.CH[p.side][p.type]; }
+  function renderPieces() {
+    piecesEl.innerHTML = '';
+    for (var r = 0; r < XQ.ROWS; r++)
+      for (var c = 0; c < XQ.COLS; c++) {
+        var p = board[r][c];
+        if (!p) continue;
+        var el = document.createElement('div');
+        el.className = 'piece ' + (p.side === XQ.RED ? 'red' : 'black');
+        el.style.setProperty('--c', c);
+        el.style.setProperty('--r', r);
+        el.style.setProperty('--txt', (p.side === XQ.RED ? '0deg' : '180deg') + '');
+        el.dataset.c = c;
+        el.dataset.r = r;
+        var ch = document.createElement('div');
+        ch.className = 'char';
+        ch.textContent = charOf(p);
+        el.appendChild(ch);
+        el.addEventListener('click', function (e) {
+          e.stopPropagation();
+          onPieceClick(+this.dataset.c, +this.dataset.r);
+        });
+        piecesEl.appendChild(el);
+      }
+  }
+  function clearMarkers() {
+    var ms = piecesEl.querySelectorAll('.marker');
+    for (var i = 0; i < ms.length; i++) ms[i].remove();
+  }
+  function showMarkers() {
+    clearMarkers();
+    legal.forEach(function (m) {
+      var el = document.createElement('div');
+      el.className = 'marker' + (board[m[1]][m[0]] ? ' capture' : '');
+      el.style.setProperty('--c', m[0]);
+      el.style.setProperty('--r', m[1]);
+      el.style.pointerEvents = 'auto';
+      el.style.cursor = 'pointer';
+      el.dataset.c = m[0];
+      el.dataset.r = m[1];
+      el.addEventListener('click', function (e) {
+        e.stopPropagation();
+        doMove(+this.dataset.c, +this.dataset.r);
+      });
+      piecesEl.appendChild(el);
+    });
+  }
+  function markLastMove(mv) {
+    var prev = piecesEl.querySelectorAll('.piece.last-from');
+    for (var i = 0; i < prev.length; i++) prev[i].classList.remove('last-from');
+    if (!mv) return;
+    var sel = '[style*="--c: ' + mv.from.c + '"][style*="--r: ' + mv.from.r + '"]';
+    var el = piecesEl.querySelector('.piece' + sel);
+    if (el) el.classList.add('last-from');
+  }
+  function clearSelection() {
+    var s = piecesEl.querySelectorAll('.piece.selected');
+    for (var i = 0; i < s.length; i++) s[i].classList.remove('selected');
+    selected = null; legal = [];
+    clearMarkers();
+  }
+  function highlightSelection() {
+    var sel = '[style*="--c: ' + selected.c + '"][style*="--r: ' + selected.r + '"]';
+    var el = piecesEl.querySelector('.piece' + sel);
+    if (el) el.classList.add('selected');
+  }
+  function refreshCheckIndicator() {
+    var old = piecesEl.querySelectorAll('.piece.in-check');
+    for (var i = 0; i < old.length; i++) old[i].classList.remove('in-check');
+    if (gameOver || reviewMode) return;
+    var k = XQ.findKing(board, turn);
+    if (!k) return;
+    if (XQ.isInCheck(board, turn)) {
+      var sel = '[style*="--c: ' + k.c + '"][style*="--r: ' + k.r + '"]';
+      var el = piecesEl.querySelector('.piece' + sel);
+      if (el) el.classList.add('in-check');
+    }
+  }
+  function refreshTurnUI() {
+    var isRed = turn === XQ.RED;
+    boardEl.classList.toggle('turn-red', isRed && !gameOver && !reviewMode);
+    boardEl.classList.toggle('turn-black', !isRed && !gameOver && !reviewMode);
+    document.getElementById('dotR').classList.toggle('active', isRed && !gameOver);
+    document.getElementById('dotB').classList.toggle('active', !isRed && !gameOver);
+    document.getElementById('dotR').classList.toggle('inactive', !isRed);
+    document.getElementById('dotB').classList.toggle('inactive', isRed);
+  }
+
+  /* ================= 中文棋谱 ================= */
+  var CN_FULL = { k: { r: '帅', b: '将' }, a: '仕', e: '相', h: '马', r: '车', c: '炮', p: '兵' };
+  var CN_NUM_RED = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+  var CN_NUM_BLK = ['', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+  var CN_STEP = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+  function cnCol(side, c) {
+    var n = side === XQ.RED ? (8 - c + 1) : (c + 1);
+    return side === XQ.RED ? CN_NUM_RED[n] : CN_NUM_BLK[n];
+  }
+  function sameColPieces(b, side, type, except) {
+    var list = [];
+    for (var r = 0; r < 10; r++)
+      for (var c = 0; c < 9; c++) {
+        if (c === except.c && r === except.r) continue;
+        var p = b[r][c];
+        if (p && p.side === side && p.type === type) list.push({ c: c, r: r });
+      }
+    return list;
+  }
+  function buildNotation(beforeBoard, side, from, to, isCheck) {
+    var p = beforeBoard[from.r][from.c];
+    if (!p) return '';
+    var name = (typeof CN_FULL[p.type] === 'object') ? CN_FULL[p.type][side] : CN_FULL[p.type];
+    var isCol = from.c === to.c;
+    var isRow = from.r === to.r;
+    var dirWord = '';
+    if (isCol) {
+      var dr = to.r - from.r;
+      dirWord = side === XQ.RED ? (dr < 0 ? '进' : '退') : (dr > 0 ? '进' : '退');
+    } else if (isRow) {
+      dirWord = '平';
+    } else {
+      var dr2 = to.r - from.r;
+      dirWord = side === XQ.RED ? (dr2 < 0 ? '进' : '退') : (dr2 > 0 ? '进' : '退');
+    }
+    var prefix = cnCol(side, from.c);
+    if (p.type !== 'k' && isCol) {
+      var same = sameColPieces(beforeBoard, side, p.type, from);
+      var hasFront = false, hasBack = false;
+      for (var i = 0; i < same.length; i++) {
+        if (side === XQ.RED) {
+          if (same[i].r < from.r) hasFront = true;
+          if (same[i].r > from.r) hasBack = true;
+        } else {
+          if (same[i].r > from.r) hasFront = true;
+          if (same[i].r < from.r) hasBack = true;
+        }
+      }
+      if (hasFront && hasBack) {
+        var goingForward = side === XQ.RED ? (to.r < from.r) : (to.r > from.r);
+        prefix = (goingForward ? '前' : '后') + cnCol(side, from.c);
+      }
+    }
+    var targetTxt;
+    if (isRow) targetTxt = cnCol(side, to.c);
+    else if (p.type === 'h' || p.type === 'a' || p.type === 'e') targetTxt = cnCol(side, to.c);
+    else targetTxt = side === XQ.RED ? CN_STEP[Math.abs(to.r - from.r)] : Math.abs(to.r - from.r);
+    return name + prefix + dirWord + targetTxt + (isCheck ? '【将】' : '');
+  }
+
+  /* ================= 交互 ================= */
+  function onPieceClick(c, r) {
+    if (busy || gameOver || reviewMode) return;
+    var p = board[r][c];
+    if (!p) return;
+    if (selected && selected.c === c && selected.r === r) { clearSelection(); return; }
+    if (p.side === turn) {
+      clearSelection();
+      selected = { c: c, r: r };
+      legal = XQ.legalMoves(board, c, r);
+      highlightSelection();
+      showMarkers();
+    } else {
+      if (selected && legal.some(function (m) { return m[0] === c && m[1] === r; })) {
+        doMove(c, r);
+      } else {
+        clearSelection();
+      }
+    }
+  }
+  function boardClick(e) {
+    if (selected && !busy && !gameOver && !reviewMode) clearSelection();
+  }
+
+  function doMove(c, r) {
+    var from = selected;
+    var captured = board[r][c];
+    var beforeBoard = XQ.clone(board);
+    history.push({ board: beforeBoard, turn: turn, captured: captured, move: { from: from, to: { c: c, r: r } } });
+    XQ.move(board, from, { c: c, r: r });
+    clearSelection();
+    busy = true;
+
+    var pieceEl = findPieceEl(from.c, from.r);
+    if (pieceEl) {
+      pieceEl.style.setProperty('--c', c);
+      pieceEl.style.setProperty('--r', r);
+      pieceEl.dataset.c = c;
+      pieceEl.dataset.r = r;
+    }
+    if (captured) {
+      var capEl = findPieceEl(c, r);
+      if (capEl && capEl !== pieceEl) {
+        capEl.classList.add('gone');
+        setTimeout(function () { if (capEl.parentNode) capEl.parentNode.removeChild(capEl); }, 170);
+      }
+    }
+    if (captured && pieceEl) {
+      setTimeout(function () { renderPieces(); markLastMove({ from: from, to: { c: c, r: r } }); }, 180);
+    }
+
+    sfx(captured ? 'capture' : 'move');
+
+    var opp = XQ.opp(turn);
+    var st = XQ.status(board, opp);
+    var mate = st.inCheck && st.legalCount === 0;
+    var stalemate = !st.inCheck && st.legalCount === 0;
+
+    // 事件大字（行楷）：吃/将军/绝杀，无窗口
+    if (captured && !st.inCheck && !mate && !stalemate) showEventText('吃', false);
+    if (st.inCheck && !mate && !stalemate) setTimeout(function () { showEventText('将军', false); }, 300);
+    if (mate) showEventText('绝杀', true);
+
+    var notation = buildNotation(beforeBoard, turn, from, { c: c, r: r }, st.inCheck && !mate);
+    currentGameMoves.push({
+      side: turn, from: from, to: { c: c, r: r },
+      captured: captured, notation: notation,
+      inCheck: st.inCheck, mate: mate, stalemate: stalemate
+    });
+
+    if (mate || stalemate) {
+      sfx('checkmate');
+      setTimeout(function () {
+        gameOver = true;
+        busy = false;
+        refreshCheckIndicator();
+        refreshTurnUI();
+        games.push({
+          winner: turn,
+          resultText: mate ? '绝杀' : '困毙',
+          moves: currentGameMoves.slice(),
+          endTime: Date.now()
+        });
+        showWinOverlay();
+      }, 1900);
+      return;
+    }
+
+    turn = opp;
+    setTimeout(function () {
+      refreshTurnUI();
+      refreshCheckIndicator();
+      busy = false;
+    }, 240);
+  }
+
+  function showWinOverlay() {
+    var last = games[games.length - 1];
+    if (!last) { overlay.classList.add('show'); return; }
+    var lastMove = last.moves[last.moves.length - 1];
+    var winnerTxt = last.winner === XQ.RED ? '红方胜' : '黑方胜';
+    if (lastMove) winnerTxt = (lastMove.side === XQ.RED ? '红方' : '黑方') + '胜';
+    winText.textContent = winnerTxt;
+    winSub.textContent = last.resultText || (lastMove && lastMove.mate ? '绝杀' : '困毙');
+    overlay.classList.add('show');
+  }
+
+  function findPieceEl(c, r) {
+    var pieces = piecesEl.querySelectorAll('.piece');
+    for (var i = 0; i < pieces.length; i++) {
+      if (pieces[i].style.getPropertyValue('--c') === String(c) &&
+          pieces[i].style.getPropertyValue('--r') === String(r)) return pieces[i];
+    }
+    return null;
+  }
+
+  /* ================= 事件大字 ================= */
+  function showEventText(text, isMate) {
+    var el = document.getElementById('event-text');
+    el.textContent = text;
+    el.className = isMate ? 'mate' : '';
+    el.classList.remove('show');
+    void el.offsetWidth;
+    el.classList.add('show');
+    var dur = isMate ? 1900 : 1200;
+    setTimeout(function () { el.classList.remove('show'); }, dur);
+  }
+
+  /* ================= 新对局 / 悔棋 ================= */
+  function undo() {
+    if (busy || gameOver || reviewMode || history.length === 0) return;
+    var h = history.pop();
+    board = h.board;
+    turn = h.turn;
+    currentGameMoves.pop();
+    overlay.classList.remove('show');
+    clearSelection();
+    renderPieces();
+    markLastMove(null);
+    refreshTurnUI();
+    refreshCheckIndicator();
+  }
+  function newGame() {
+    board = XQ.newBoard();
+    turn = XQ.RED;
+    selected = null; legal = []; history = [];
+    currentGameMoves = [];
+    gameOver = false; busy = false;
+    reviewMode = false;
+    overlay.classList.remove('show');
+    document.getElementById('event-text').classList.remove('show');
+    reviewBarEl.classList.remove('show');
+    document.getElementById('toolbar').style.display = '';
+    clearSelection();
+    renderPieces();
+    markLastMove(null);
+    refreshTurnUI();
+    refreshCheckIndicator();
+  }
+
+  /* ================= 对局记录 ================= */
+  function fmtTime(ts) {
+    var d = new Date(ts);
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function renderGameList(container, withResult) {
+    container.innerHTML = '';
+    if (games.length === 0) {
+      var e = document.createElement('div');
+      e.className = 'empty';
+      e.textContent = '暂无对局记录';
+      container.appendChild(e);
+      return;
+    }
+    for (var i = games.length - 1; i >= 0; i--) {
+      var g = games[i];
+      var item = document.createElement('div');
+      item.className = 'item ' + (g.winner === XQ.RED ? 'red' : 'black');
+      var num = document.createElement('span');
+      num.className = 'num';
+      num.textContent = (games.length - i) + '.';
+      var res = document.createElement('span');
+      res.className = 'result';
+      res.textContent = (g.winner === XQ.RED ? '红方胜' : '黑方胜') + '（' + g.resultText + '）';
+      var tm = document.createElement('span');
+      tm.className = 'time';
+      tm.textContent = fmtTime(g.endTime || Date.now());
+      item.appendChild(num);
+      item.appendChild(res);
+      item.appendChild(tm);
+      (function (idx) {
+        item.addEventListener('click', function () {
+          if (withResult === 'home') {
+            // 主页复盘：切到游戏页再进复盘，返回时回主页
+            showPage('game');
+            startBoardReview(games[idx].moves, 'home');
+          } else {
+            // 游戏中复盘：关闭弹窗，返回时回游戏
+            historyEl.classList.remove('show');
+            startBoardReview(games[idx].moves, 'game');
+          }
+        });
+      })(i);
+      container.appendChild(item);
+    }
+  }
+  function renderHomeList() { /* 主页改用弹窗，此函数保留兼容 */ }
+  function openHistory() {
+    if (games.length === 0) {
+      // 无记录提示
+      var tip = document.createElement('div');
+      tip.className = 'empty';
+      tip.textContent = '当前无对局记录';
+      historyListEl.innerHTML = '';
+      historyListEl.appendChild(tip);
+    } else {
+      renderGameList(historyListEl, 'game');
+    }
+    historyEl.classList.add('show');
+  }
+  function closeHistory() { historyEl.classList.remove('show'); }
+
+  /* ================= 棋盘复盘 ================= */
+  var reviewSource = 'game';   // 复盘来源：'game'=游戏中复盘，'home'=主页复盘
+  var savedBoard = null;       // 进入复盘前保存的真实局面快照
+  function startBoardReview(moves, source) {
+    reviewMode = true;
+    reviewSource = source || 'game';
+    savedBoard = XQ.clone(board);
+    reviewMoves = moves;
+    reviewCursor = 0;
+    board = XQ.newBoard();
+    document.getElementById('toolbar').style.display = 'none';
+    reviewBarEl.classList.add('show');
+    // 左上角按钮变返回
+    var bh = document.getElementById('btnHome');
+    bh.textContent = '←';
+    renderPieces();
+    markLastMove(null);
+    refreshTurnUI();
+    refreshCheckIndicator();
+    updateReviewBar();
+  }
+  function exitBoardReview() {
+    reviewMode = false;
+    reviewBarEl.classList.remove('show');
+    document.getElementById('toolbar').style.display = '';
+    // 恢复进入复盘前的真实局面（不重置）
+    if (savedBoard) board = savedBoard;
+    savedBoard = null;
+    // 左上角按钮恢复主页
+    document.getElementById('btnHome').textContent = '⌂';
+    renderPieces();
+    markLastMove(null);
+    refreshTurnUI();
+    refreshCheckIndicator();
+  }
+  function reviewStep(dir) {
+    if (reviewCursor + dir < 0 || reviewCursor + dir > reviewMoves.length) return;
+    reviewCursor += dir;
+    board = XQ.newBoard();
+    for (var i = 0; i < reviewCursor; i++) {
+      XQ.move(board, reviewMoves[i].from, reviewMoves[i].to);
+    }
+    renderPieces();
+    var last = reviewCursor > 0 ? reviewMoves[reviewCursor - 1] : null;
+    markLastMove(last ? { from: last.from, to: last.to } : null);
+    refreshCheckIndicator();
+    updateReviewBar();
+  }
+  function updateReviewBar() {
+    reviewInfoEl.textContent = reviewCursor + ' / ' + reviewMoves.length;
+    document.getElementById('btnPrev').disabled = reviewCursor <= 0;
+    document.getElementById('btnNext').disabled = reviewCursor >= reviewMoves.length;
+  }
+
+  /* ================= 设置 ================= */
+  function openSettings() { document.getElementById('settings').classList.add('show'); }
+  function closeSettings() { document.getElementById('settings').classList.remove('show'); }
+
+  /* ================= 初始化 ================= */
+  document.getElementById('btnPlay').addEventListener('click', function () { showPage('game'); });
+  document.getElementById('btnHomeRecords').addEventListener('click', openHistory);
+  document.getElementById('btnHome').addEventListener('click', function () {
+    if (reviewMode) {
+      // 复盘返回：游戏复盘→回游戏；主页复盘→回主页
+      exitBoardReview();
+      if (reviewSource === 'home') showPage('home');
+      return;
+    }
+    overlay.classList.remove('show');
+    showPage('home');
+  });
+  document.getElementById('btnSettings').addEventListener('click', openSettings);
+  document.getElementById('btnSettingsClose').addEventListener('click', closeSettings);
+  document.getElementById('sfxOn').addEventListener('change', function () { sfxEnabled = this.checked; });
+  document.getElementById('sfxVol').addEventListener('input', function () { sfxVolume = this.value / 100; });
+  document.getElementById('btnUndo').addEventListener('click', undo);
+  document.getElementById('btnNew').addEventListener('click', newGame);
+  document.getElementById('btnHistory').addEventListener('click', openHistory);
+  document.getElementById('btnHistoryClose').addEventListener('click', closeHistory);
+  document.getElementById('btnAgain').addEventListener('click', newGame);
+  document.getElementById('btnReviewOnBoard').addEventListener('click', function () {
+    overlay.classList.remove('show');
+    // 复盘刚结束的本局（games 中最新一局）
+    var last = games[games.length - 1];
+    startBoardReview(last ? last.moves : currentGameMoves, 'game');
+  });
+  document.getElementById('btnPrev').addEventListener('click', function () { reviewStep(-1); });
+  document.getElementById('btnNext').addEventListener('click', function () { reviewStep(1); });
+  boardEl.addEventListener('click', boardClick);
+
+  buildGrid();
+  renderPieces();
+  refreshTurnUI();
+
+  // 测试钩子（仅开发用）
+  window.__xqTest = {
+    setBoard: function (rows) {
+      // rows: 10行字符串，每行9字符，.为空，rR=红车 bK=黑将等
+      for (var i = 0; i < 10; i++) {
+        for (var j = 0; j < 9; j++) {
+          var ch = rows[i][j];
+          board[i][j] = null;
+          if (ch !== '.') {
+            board[i][j] = { side: ch[0], type: ch[1] };
+          }
+        }
+      }
+      renderPieces();
+      refreshTurnUI();
+    },
+    triggerMate: function (winnerSide) {
+      // 模拟绝杀：直接走 doMove 路径不可行，直接执行绝杀收尾逻辑
+      games.push({
+        winner: winnerSide,
+        resultText: '绝杀',
+        moves: currentGameMoves.slice(),
+        endTime: Date.now()
+      });
+      board = XQ.newBoard();
+      turn = XQ.RED;
+      selected = null; legal = []; history = [];
+      currentGameMoves = [];
+      gameOver = false; busy = true;
+      renderPieces();
+      markLastMove(null);
+      refreshTurnUI();
+      refreshCheckIndicator();
+      setTimeout(function () { busy = false; showWinOverlay(); }, 1900);
+    }
+  };
+})();
+</script>
+</body>
+</html>
